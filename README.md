@@ -2,13 +2,11 @@
 
 [Project page](https://haowenhou.github.io/AdaCodec-Page/) · [Model checkpoint](https://huggingface.co/haowenhou/AdaCodec)
 
-<p align="center">
-  🔥 <strong>AdaCodec is accepted by NeurIPS 2026 as Spotlight.</strong>
-</p>
 
-<p align="center">
-  🔥 <strong>AdaCodec is used in <a href="https://joyai-vl-video-future-academy-jd.github.io/JoyAI-VL-Interaction/">JoyAI-VL-Interaction: Real-Time Vision-Language Interaction Intelligence</a>.</strong>
-</p>
+🔥 <strong>AdaCodec is accepted by NeurIPS 2026 as Spotlight.</strong>
+
+🔥 <strong>AdaCodec is used in <a href="https://joyai-vl-video-future-academy-jd.github.io/JoyAI-VL-Interaction/">JoyAI-VL-Interaction: Real-Time Vision-Language Interaction Intelligence</a>.</strong>
+
 
 AdaCodec replaces the usual per-frame RGB interface of a video multimodal large language model (MLLM) with a predictive visual code. It encodes an adaptively selected reference frame as a full I-frame and represents predictable intermediate frames as compact motion-and-residual P-tokens. This removes repeated visual content before it enters the language-model context.
 
@@ -16,12 +14,13 @@ This repository contains the video preprocessor, Stage 1 P-tokenizer training co
 
 ## Repository layout
 
-| Path | Contents |
-| --- | --- |
+
+| Path                                  | Contents                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | [`preprocess/`](preprocess/README.md) | C++ video preprocessing, motion estimation, adaptive GOP construction, indexed tar output, and balanced batch scheduling |
-| [`stage1/`](stage1/README.md) | Stage 1 teacher-feature alignment for the P-tokenizer and auxiliary reconstruction module |
-| [`inference/`](inference/README.md) | Standalone out-of-tree vLLM adapter and single-video inference CLI |
-| [`streaming/`](streaming/README.md) | Incremental frame ingestion, a small chat service, and an external vLLM plugin |
+| [`stage1/`](stage1/README.md)         | Stage 1 teacher-feature alignment for the P-tokenizer and auxiliary reconstruction module                                |
+| [`inference/`](inference/README.md)   | Standalone out-of-tree vLLM adapter and single-video inference CLI                                                       |
+| [`streaming/`](streaming/README.md)   | Incremental frame ingestion, a small chat service, and an external vLLM plugin                                           |
 
 ## Quick start: offline video inference
 
@@ -120,15 +119,16 @@ The exact Stage 2 training fork is not released because it is coupled to JD-inte
 
 The file names below follow the upstream LLaMA-Factory layout. They describe the implementation used for the paper without depending on its internal data system.
 
-| Area | Typical upstream touch point | Required change |
-| --- | --- | --- |
-| Arguments | `src/llamafactory/hparams/model_args.py` | Add the Stage 1 config/checkpoint paths, I/P token-budget settings, sampling policy, P-tokenizer chunk size, and visual-module freeze switches. |
-| Processor setup | `src/llamafactory/model/patcher.py` | Attach the GOP sampling policy and token budgets to the multimodal processor; install the AdaCodec model patch after loading Qwen3-VL. |
-| Loading/export | `src/llamafactory/model/loader.py` and the save path | Load the Stage 1 P-tokenizer weights without treating them as unexpected Qwen3-VL keys, and save them with the final Hugging Face checkpoint. |
-| Prompt template | `src/llamafactory/data/template.py` | Register a Qwen3-VL template whose video placeholder expands to distinct I-frame and P-frame token blocks. |
-| Multimodal data | `src/llamafactory/data/mm_plugin.py` | Read the `*.tar` plus `*_index.jsonl` GOP format, select complete GOPs under the prompt budget, decode I-frame JPEGs, and return flattened residual and motion tensors with GOP boundaries. |
-| Batch collation | `src/llamafactory/data/collator.py` | Preserve per-sample GOP boundaries and cumulative P-frame offsets when batching or packing samples. |
-| Model forward | A focused module such as `src/llamafactory/model/model_utils/adacodec.py` | Run I-frames through the native Qwen3-VL visual tower, P-frames through the Stage 1 P-tokenizer, replace the corresponding special-token embeddings, and pass matching final and DeepStack features to Qwen3-VL. |
+
+| Area            | Typical upstream touch point                                             | Required change                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Arguments       | `src/llamafactory/hparams/model_args.py`                                 | Add the Stage 1 config/checkpoint paths, I/P token-budget settings, sampling policy, P-tokenizer chunk size, and visual-module freeze switches.                                                                  |
+| Processor setup | `src/llamafactory/model/patcher.py`                                      | Attach the GOP sampling policy and token budgets to the multimodal processor; install the AdaCodec model patch after loading Qwen3-VL.                                                                           |
+| Loading/export  | `src/llamafactory/model/loader.py` and the save path                     | Load the Stage 1 P-tokenizer weights without treating them as unexpected Qwen3-VL keys, and save them with the final Hugging Face checkpoint.                                                                    |
+| Prompt template | `src/llamafactory/data/template.py`                                      | Register a Qwen3-VL template whose video placeholder expands to distinct I-frame and P-frame token blocks.                                                                                                       |
+| Multimodal data | `src/llamafactory/data/mm_plugin.py`                                     | Read the`*.tar` plus `*_index.jsonl` GOP format, select complete GOPs under the prompt budget, decode I-frame JPEGs, and return flattened residual and motion tensors with GOP boundaries.                       |
+| Batch collation | `src/llamafactory/data/collator.py`                                      | Preserve per-sample GOP boundaries and cumulative P-frame offsets when batching or packing samples.                                                                                                              |
+| Model forward   | A focused module such as`src/llamafactory/model/model_utils/adacodec.py` | Run I-frames through the native Qwen3-VL visual tower, P-frames through the Stage 1 P-tokenizer, replace the corresponding special-token embeddings, and pass matching final and DeepStack features to Qwen3-VL. |
 
 The released tokenizer retains the special-token names `<|vcvu_i_pad|>` and `<|vcvu_p_pad|>` for checkpoint compatibility. Resolve their IDs from the tokenizer rather than hard-coding them. In `haowenhou/AdaCodec`, their IDs are also stored as `adacodec_i_token_id` and `adacodec_p_token_id` in `config.json`.
 
@@ -167,13 +167,14 @@ The implementation must also preserve Qwen3-VL's native details:
 
 The benchmark harness is not included. The paper uses the following decoding parameters:
 
-| Parameter | Value |
-| --- | ---: |
-| `temperature` | 0.0 |
-| `top_p` | 1.0 |
-| `top_k` | 20 |
-| `presence_penalty` | 0.0 |
-| `repetition_penalty` | 1.0 |
+
+| Parameter            | Value |
+| -------------------- | ----: |
+| `temperature`        |   0.0 |
+| `top_p`              |   1.0 |
+| `top_k`              |    20 |
+| `presence_penalty`   |   0.0 |
+| `repetition_penalty` |   1.0 |
 
 The input sequence is:
 
