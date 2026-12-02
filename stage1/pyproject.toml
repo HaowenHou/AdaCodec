@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adacodec-stage1"
+version = "0.1.0"
+description = "AdaCodec Stage1 residual encoder training"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "torch==2.8.0",
+  "safetensors>=0.5",
+  "hydra-core>=1.3.2,<1.4",
+  "omegaconf>=2.3,<2.4",
+  "loguru>=0.7",
+  "numpy>=1.24",
+  "Pillow>=9.5",
+  "opencv-python-headless>=4.8",
+  "av>=16",
+]
+
+[project.optional-dependencies]
+wandb = ["wandb>=0.15"]
+dev = ["pytest>=8", "build>=1.2"]
+legacy-encoders = ["transformers>=4.57.1,<6", "open-clip-torch>=2.20"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

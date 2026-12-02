@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adacodec-streaming"
+version = "0.1.0"
+description = "AdaCodec incremental video inference with an external vLLM model plugin"
+readme = "README.md"
+requires-python = ">=3.12"
+license-files = ["licenses/*.txt", "THIRD_PARTY_NOTICES.md"]
+dependencies = [
+  "torch>=2.8", "transformers>=5.5,<6", "numpy>=1.24", "opencv-python-headless>=4.8",
+  "safetensors>=0.5", "loguru>=0.7", "packaging>=23",
+]
+
+[project.optional-dependencies]
+serve = ["vllm==0.22.0", "torch==2.11.0", "transformers==5.12.1", "fastapi==0.136.3", "uvicorn==0.49.0"]
+test = ["pytest>=8", "httpx>=0.27", "fastapi>=0.115", "uvicorn>=0.30", "pybind11==3.0.4"]
+
+[project.scripts]
+adacodec-streaming = "adacodec_streaming.cli:main"
+
+[project.entry-points."vllm.general_plugins"]
+adacodec = "adacodec_vl.vllm_plugin:register"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: requires the pinned serving runtime, a CUDA GPU, and model weights"]

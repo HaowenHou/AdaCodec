@@ -1,0 +1,100 @@
+optimizer: adamw
+lr: 0.0001
+weight_decay: 0.01
+betas:
+- 0.9
+- 0.95
+eps: 1.0e-08
+scheduler: cosine
+warmup_steps: 4000
+min_lr: 1.0e-05
+max_steps: 130000
+max_epochs: null
+eval_only: false
+batch_size: 2
+val_batch_size: 8
+gradient_accumulation_steps: 1
+max_grad_norm: 1.0
+amp:
+  enabled: true
+  dtype: bfloat16
+loss:
+  type: combined
+  l1_weight: 1.0
+  cosine_weight: 1.0
+  mse_weight: 0.0
+  normalize_l1: false
+  normalize_mse: false
+  deepstack_weights:
+    final: 1.0
+    l8: 1.0
+    l16: 1.0
+    l24: 1.0
+log_interval: 10
+eval_interval: 5000
+save_interval: 5000
+keep_last_n: 3
+log_quantiles:
+  enabled: false
+resume: false
+resume_from: null
+overfit_one_batch: false
+curriculum:
+  enabled: true
+  update_interval_steps: 200
+  lr_decay: 1.0
+  lr_warmup_steps: 1000
+  lr_warmup_start_factor: 0.2
+  extend_last_stage: true
+  sync_val_with_train: true
+  eval_lengths:
+  - 4
+  - 8
+  - 16
+  phases:
+  - name: L4
+    max_residual_frames: 4
+    steps: 13000
+    batch_size: 2
+    gradient_accumulation_steps: 1
+    stages:
+    - steps: 13000
+      short_max: 4
+      short_prob: 1.0
+  - name: L8
+    max_residual_frames: 8
+    steps: 19500
+    batch_size: 2
+    gradient_accumulation_steps: 1
+    stages:
+    - steps: 9750
+      short_max: 4
+      short_prob: 0.5
+    - steps: 9750
+      short_max: 4
+      short_prob: 0.2
+  - name: L12
+    max_residual_frames: 12
+    steps: 32500
+    batch_size: 2
+    gradient_accumulation_steps: 1
+    stages:
+    - steps: 10833
+      short_max: 8
+      short_prob: 0.2
+    - steps: 21667
+      short_max: 8
+      short_prob: 0.1
+  - name: L16
+    max_residual_frames: 16
+    steps: 65000
+    batch_size: 2
+    gradient_accumulation_steps: 1
+    stages:
+    - steps: 32500
+      short_max: 12
+      short_prob: 0.2
+    - steps: 32500
+      short_max: 12
+      short_prob: 0.1
+save_best: true

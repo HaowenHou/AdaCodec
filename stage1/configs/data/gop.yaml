@@ -1,0 +1,33 @@
+sources:
+- gop_root: ${paths.gop_root}
+  video_root: ${paths.video_root}
+dataset_index_filename: dataset_index.json
+dataset:
+  type: gop_residual
+max_residual_frames: 16
+reference_frame_mode: sliding_window
+image_size: 512
+block_size: 16
+val_split: 0.0005
+seed: 42
+eval_first_ref_only: true
+num_workers: 4
+pin_memory: true
+prefetch_factor: 4
+persistent_workers: true
+val_num_workers: 2
+val_prefetch_factor: 2
+val_persistent_workers: true
+cache:
+  enabled: true
+  dir: ${paths.cache_dir}
+index_build_num_workers: 96
+index_build_chunksize: 64
+index_build_progress_interval: 1000
+transforms:
+  train:
+    normalize_method: none
+    random_flip: false
+    random_crop: false
+  val:
+    normalize_method: none

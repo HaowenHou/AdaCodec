@@ -1,0 +1,34 @@
+defaults:
+  - model: qwen3vl
+  - training: stage1
+  - data: gop
+  - _self_
+
+paths:
+  teacher_model: ???
+  gop_root: ???
+  video_root: ???
+  cache_dir: ${output_dir}/cache
+
+exp_name: adacodec_stage1
+seed: 42
+deterministic: false
+output_dir: outputs/${oc.env:RUN_ID,${now:%Y%m%d_%H%M%S}}_${exp_name}
+
+wandb:
+  enabled: false
+  project: adacodec_stage1
+  offline: true
+
+distributed:
+  backend: nccl
+  find_unused_parameters: false
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: ${output_dir}
+  sweep:
+    dir: outputs/multirun/${now:%Y%m%d_%H%M%S}
+    subdir: ${hydra.job.num}

@@ -1,116 +1,231 @@
-<h1 align="center">AdaCodec: A Predictive Visual Code<br>for Video MLLMs</h1>
+# AdaCodec: A Predictive Visual Code for Video MLLMs
+
+[Project page](https://haowenhou.github.io/AdaCodec-Page/) · [Model checkpoint](https://huggingface.co/haowenhou/AdaCodec)
 
 <p align="center">
-  <a href="https://haowenhou.github.io/"><strong>Haowen Hou<sup>1,2,3*</sup></strong></a> &nbsp;
-  <a href="https://huangzhen02.github.io/"><strong>Zhen Huang<sup>2</sup></strong></a> &nbsp;
-  <strong>Zheming Liang<sup>2</sup></strong> &nbsp;
-  <a href="https://phoebussi.github.io/"><strong>Qingyi Si<sup>3</sup></strong></a> &nbsp;
-  <strong>Chenglin Li<sup>2</sup></strong><br>
-  <strong>Shuai Dong<sup>2</sup></strong> &nbsp;
-  <a href="https://cokeshao.github.io/"><strong>Kele Shao<sup>2</sup></strong></a> &nbsp;
-  <strong>Ruilin Li<sup>2</sup></strong> &nbsp;
-  <strong>Dianyi Wang<sup>2</sup></strong> &nbsp;
-  <a href="https://nanduan.github.io/"><strong>Nan Duan<sup>3</sup></strong></a> &nbsp;
-  <a href="https://myownskyw7.github.io/"><strong>Jiaqi Wang<sup>3,2&dagger;</sup></strong></a>
+  🔥 <strong>AdaCodec is accepted by NeurIPS 2026 as Spotlight.</strong>
 </p>
 
 <p align="center">
-  <sup>1</sup>Shanghai Jiao Tong University &nbsp;
-  <sup>2</sup>Shanghai Innovation Institute &nbsp;
-  <sup>3</sup>JD.com<br>
-  <sup>*</sup>Work done during an internship at JD.com &nbsp;
-  <sup>&dagger;</sup>Corresponding author
+  🔥 <strong>AdaCodec is used in <a href="https://joyai-vl-video-future-academy-jd.github.io/JoyAI-VL-Interaction/">JoyAI-VL-Interaction: Real-Time Vision-Language Interaction Intelligence</a>.</strong>
 </p>
 
-<p align="center">
-  <a href="https://HaowenHou.github.io/AdaCodec-Page/"><strong>Project Page</strong></a> &nbsp;|&nbsp;
-  <strong>Code: coming soon</strong>
-</p>
+AdaCodec replaces the usual per-frame RGB interface of a video multimodal large language model (MLLM) with a predictive visual code. It encodes an adaptively selected reference frame as a full I-frame and represents predictable intermediate frames as compact motion-and-residual P-tokens. This removes repeated visual content before it enters the language-model context.
 
-<p align="center">
-  🔥 <strong>AdaCodec is used in <a href="https://joyai-vl-video-future-academy-jd.github.io/JoyAI-VL-Interaction/">JoyAI-VL-Interaction: Real-Time Vision-Language Interaction Intelligence</a>, whose code, models, and data will all be open-sourced.</strong>
-</p>
+This repository contains the video preprocessor, Stage 1 P-tokenizer training code, offline vLLM inference, and an experimental streaming service. The released checkpoint is available as [`haowenhou/AdaCodec`](https://huggingface.co/haowenhou/AdaCodec).
 
-> This repository is a public placeholder for the AdaCodec code release. It currently contains project information and figures only.
+## Repository layout
 
-![AdaCodec teaser](assets/images/teaser.webp)
-
-AdaCodec forms adaptive groups of pictures, encodes I-frames with full visual tokens, and encodes intermediate frames with compact P-tokens derived from motion and residual signals.
-
-## Abstract
-
-Video is temporally redundant: adjacent frames usually share most objects, background, and layout. Yet existing video multimodal large language models (video MLLMs) usually encode each sampled frame as an independent RGB image, causing visual tokens to repeat content already present in earlier frames. This suggests a more direct video interface: 
-send a full reference frame only when the scene cannot be predicted well from prior context, and otherwise transmit a compact description of inter-frame changes. We call this interface a predictive visual code, and instantiate it for video MLLMs as AdaCodec. AdaCodec spends full visual tokens on a reference frame only when its conditional predictive cost is high; otherwise, it encodes inter-frame changes, including motion and prediction residuals, as compact P-tokens. Across all eleven benchmarks, AdaCodec improves over the Qwen3-VL-8B per-frame RGB baseline at a matched visual-token budget. Even at $1/7$ the budget, AdaCodec with 32k tokens surpasses the 224k baseline on all long-video benchmarks; on five general-video benchmarks, it raises the average score while substantially cutting time-to-first-token from 9.26s to 1.62s.
-
-## Highlights
-
-| Result | Description |
+| Path | Contents |
 | --- | --- |
-| 1/7 visual-token budget | Still surpasses the 224k-token RGB baseline on all reported long-video benchmarks. |
-| 84.7% token reduction | Average visual-token reduction over 11,347 evaluation videos. |
-| 5.7x lower TTFT | Lower time-to-first-token before charging the 0.12s codec-build step. |
-| 11 benchmarks | Long-video, temporal, and general video-understanding tasks. |
+| [`preprocess/`](preprocess/README.md) | C++ video preprocessing, motion estimation, adaptive GOP construction, indexed tar output, and balanced batch scheduling |
+| [`stage1/`](stage1/README.md) | Stage 1 teacher-feature alignment for the P-tokenizer and auxiliary reconstruction module |
+| [`inference/`](inference/README.md) | Standalone out-of-tree vLLM adapter and single-video inference CLI |
+| [`streaming/`](streaming/README.md) | Incremental frame ingestion, a small chat service, and an external vLLM plugin |
 
-## Method
+## Quick start: offline video inference
 
-AdaCodec changes playback-oriented predictive coding into a visual-token interface for video MLLMs. The design uses ViT-aligned macroblocks, previous-frame motion reference, a larger search window for low-FPS sampling, and a predictive-cost signal reused for adaptive group-of-pictures scheduling.
+The reference inference adapter targets Python 3.12, vLLM 0.22.0, and Transformers 5.12.1. Install a vLLM/PyTorch wheel combination that matches the CUDA driver on the inference machine.
 
-![AdaCodec method overview](assets/images/method_overview.webp)
+```bash
+cd /absolute/path/to/AdaCodec
+export ADACODEC_ROOT="$(pwd)"
 
-The pipeline has three main parts:
+conda create -n adacodec-inference python=3.12 -y
+conda activate adacodec-inference
+python -m pip install -e "${ADACODEC_ROOT}/inference[runtime]"
+```
 
-1. **Predictive-code construction.** Motion search produces a frame-level predictive cost. AdaCodec starts a new I-frame when predictive cost crosses a threshold and keeps predictable frames as compact P-frames.
-2. **Dual-branch tokenization.** I-frames use the native visual encoder, while P-frames use a P-tokenizer over residual and motion inputs.
-3. **Two-stage alignment.** Stage 1 aligns P-tokens to frozen visual teacher features. Stage 2 aligns the full visual code with the language model.
+Run the released checkpoint directly from Hugging Face:
 
-## Main Results
+```bash
+adacodec-infer \
+  --model haowenhou/AdaCodec \
+  --video /absolute/path/to/video.mp4 \
+  --question "Describe what happens in the video."
+```
 
-At a comparable token budget, AdaCodec improves over the Qwen3-VL-8B per-frame RGB baseline on every reported benchmark. At about one seventh of the token budget, it preserves accuracy across benchmark groups and exceeds the high-budget RGB baseline on long-video tasks.
+The default path decodes the complete video at 2 FPS, constructs adaptive GOPs, and selects complete GOPs under both the visual-token and prompt-token budgets. It does not first reduce the video to a fixed frame count.
 
-| Method | MLVU | LVB | LVBench | TempComp. | MotionB. | TOMATO | V-MME | MVBench | NExT-QA | PercTest | EgoSchema |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Qwen3-VL-8B | 62.2 | 62.4 | 58.0 | 74.3 | 56.9 | 35.7 | 75.2 | 68.7 | 83.4 | 72.7 | 69.8 |
-| AdaCodec, 1/7 token budget | 62.7 | 63.2 | 58.2 | 75.8 | 58.8 | 39.8 | 75.0 | 75.3 | 83.1 | 75.1 | 70.2 |
-| AdaCodec, comparable token budget | **65.3** | **67.8** | **58.4** | **75.9** | **59.9** | **40.0** | **75.5** | **76.6** | **84.2** | **80.5** | **70.4** |
+For an explicit 64k setup:
 
-LVB denotes LongVideoBench, and V-MME denotes Video-MME. Higher is better.
+```bash
+adacodec-infer \
+  --model haowenhou/AdaCodec \
+  --video /absolute/path/to/video.mp4 \
+  --question "Describe the changes over time." \
+  --fps 2 \
+  --max-visual-tokens 65000 \
+  --max-prompt-tokens 65000 \
+  --max-model-len 65536 \
+  --max-tokens 500
+```
 
-## Efficiency
+See [`inference/README.md`](inference/README.md) for the Python API, dry-run budget inspection, tensor parallelism, checkpoint validation, and GPU smoke tests.
 
-The latency evaluation uses matched hardware, batch size 1, the same prompt template, identical decoding settings, 64 generated tokens, and the same input resolution.
+## Video preprocessing
 
-| Method | Visual Tokens | Codec Build | TTFT | E2EL | Peak Memory | Score |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Per-frame RGB baseline | 55,893.2 | -- | 9.26s | 11.18s | 34.6 GB | 74.0 |
-| AdaCodec | **8,550.4** | 0.12s | **1.62s** | **3.20s** | 36.5 GB | **75.7** |
+The preprocessor converts ordinary videos into the indexed GOP format consumed by Stage 1 and by a Stage 2 data plugin. It requires Linux, a C++17 compiler with OpenMP, FFmpeg/ffprobe, libjpeg, and OpenSSL/libcrypto.
 
-## Token Budget Scaling
+```bash
+cd /absolute/path/to/AdaCodec
+export ADACODEC_ROOT="$(pwd)"
 
-On long-video benchmarks, AdaCodec stays above the per-frame RGB baseline from 32k to 224k visual tokens. The low-budget setting already exceeds the high-budget RGB baseline.
+make -C "${ADACODEC_ROOT}/preprocess"
+"${ADACODEC_ROOT}/preprocess/build/adacodec_preprocess" \
+  --video /absolute/path/to/input.mp4 \
+  --run-preprocess --preprocess-mode file \
+  --fps 2 --width 512 --height 512 \
+  --preprocess-output-dir /absolute/path/to/output/preprocessed \
+  --output-dir /absolute/path/to/output/gop \
+  --workers-list 8 --parallelism frame \
+  --video-id-mode relpath_hash \
+  --save-mode stream --stream-chunk-frames 2048 \
+  --pcost-threshold 31566629 --min-p 0 --max-p 16
+```
 
-| MLVU | LongVideoBench | LVBench |
+For a dataset-scale run, use the supplied job preparer and node runner. The production defaults are 16 lanes per machine, 8 motion-estimation workers per lane, `file` preprocessing, `stream` saving, and 2,048 frames per stream chunk. Each requested FPS is balanced independently by estimated frame count. See [`preprocess/README.md`](preprocess/README.md) for complete commands and the output schema.
+
+## Stage 1 training
+
+Stage 1 trains the P-tokenizer and its temporary reconstruction module against a frozen Qwen3-VL visual teacher. A local teacher checkpoint and preprocessed GOP/video pairs are required.
+
+```bash
+cd /absolute/path/to/AdaCodec
+export ADACODEC_ROOT="$(pwd)"
+
+conda create -n adacodec-stage1 python=3.12 -y
+conda activate adacodec-stage1
+python -m pip install -e "${ADACODEC_ROOT}/stage1[wandb]"
+
+python "${ADACODEC_ROOT}/stage1/scripts/check_setup.py" \
+  paths.teacher_model=/absolute/path/to/qwen3-vl-8b \
+  paths.gop_root=/absolute/path/to/preprocessed/fps_2/gop \
+  paths.video_root=/absolute/path/to/preprocessed/fps_2/preprocessed
+
+NPROC_PER_NODE=8 \
+bash "${ADACODEC_ROOT}/stage1/scripts/train.sh" \
+  paths.teacher_model=/absolute/path/to/qwen3-vl-8b \
+  paths.gop_root=/absolute/path/to/preprocessed/fps_2/gop \
+  paths.video_root=/absolute/path/to/preprocessed/fps_2/preprocessed
+```
+
+See [`stage1/README.md`](stage1/README.md) for attention backends, multi-node launch, configuration, outputs, and data-format details.
+
+## Stage 2 training
+
+The exact Stage 2 training fork is not released because it is coupled to JD-internal tokenized datasets, path remapping, data balancing, fault-tolerant loading, and multi-node launch infrastructure. These system-specific parts are not required by the model itself. A clean port to upstream [LLaMA-Factory](https://github.com/hiyouga/LLaMA-Factory) can keep the AdaCodec changes in a small set of integration points.
+
+### Required LLaMA-Factory changes
+
+The file names below follow the upstream LLaMA-Factory layout. They describe the implementation used for the paper without depending on its internal data system.
+
+| Area | Typical upstream touch point | Required change |
 | --- | --- | --- |
-| ![MLVU token budget scaling](assets/images/budget_mlvu.webp) | ![LongVideoBench token budget scaling](assets/images/budget_lvb.webp) | ![LVBench token budget scaling](assets/images/budget_lvbench.webp) |
+| Arguments | `src/llamafactory/hparams/model_args.py` | Add the Stage 1 config/checkpoint paths, I/P token-budget settings, sampling policy, P-tokenizer chunk size, and visual-module freeze switches. |
+| Processor setup | `src/llamafactory/model/patcher.py` | Attach the GOP sampling policy and token budgets to the multimodal processor; install the AdaCodec model patch after loading Qwen3-VL. |
+| Loading/export | `src/llamafactory/model/loader.py` and the save path | Load the Stage 1 P-tokenizer weights without treating them as unexpected Qwen3-VL keys, and save them with the final Hugging Face checkpoint. |
+| Prompt template | `src/llamafactory/data/template.py` | Register a Qwen3-VL template whose video placeholder expands to distinct I-frame and P-frame token blocks. |
+| Multimodal data | `src/llamafactory/data/mm_plugin.py` | Read the `*.tar` plus `*_index.jsonl` GOP format, select complete GOPs under the prompt budget, decode I-frame JPEGs, and return flattened residual and motion tensors with GOP boundaries. |
+| Batch collation | `src/llamafactory/data/collator.py` | Preserve per-sample GOP boundaries and cumulative P-frame offsets when batching or packing samples. |
+| Model forward | A focused module such as `src/llamafactory/model/model_utils/adacodec.py` | Run I-frames through the native Qwen3-VL visual tower, P-frames through the Stage 1 P-tokenizer, replace the corresponding special-token embeddings, and pass matching final and DeepStack features to Qwen3-VL. |
 
-## Adaptive Behavior
+The released tokenizer retains the special-token names `<|vcvu_i_pad|>` and `<|vcvu_p_pad|>` for checkpoint compatibility. Resolve their IDs from the tokenizer rather than hard-coding them. In `haowenhou/AdaCodec`, their IDs are also stored as `adacodec_i_token_id` and `adacodec_p_token_id` in `config.json`.
 
-AdaCodec does not apply a fixed compression schedule. It allocates longer groups of pictures to stable videos and refreshes I-frames more often when camera motion, scene changes, or residuals increase.
+The multimodal plugin should implement the same order as inference:
 
-![Adaptive GOP analysis](assets/images/adaptive_composite.webp)
+1. Read all candidate GOP metadata for the sample.
+2. Apply `uniform_timestamp_token_budget`, retaining complete GOPs and their temporal order.
+3. Expand each selected I-frame to 256 placeholders and each selected P-frame to 16 placeholders at 512 × 512 resolution.
+4. Decode only the selected I-frame, residual, and motion payloads.
+5. Return enough cumulative-length and GOP-pointer metadata for the collator to reconstruct each sample's I/P grouping.
 
-Stable MLVU anomaly videos sustain longer groups of pictures, helping AdaCodec preserve more of the original timeline under the same context budget.
+In the model patch, discard the Stage 1 reconstruction module. The forward path is conceptually:
+
+```python
+i_features, i_deepstack = qwen3_vl.visual(i_frames)
+p_features, p_deepstack = p_tokenizer(residual_rgb, motion_xy, p_positions)
+
+inputs_embeds[i_token_mask] = i_features
+inputs_embeds[p_token_mask] = p_features
+outputs = qwen3_vl(
+    inputs_embeds=inputs_embeds,
+    deepstack_visual_embeds=merge_in_temporal_order(i_deepstack, p_deepstack),
+    labels=labels,
+)
+```
+
+The implementation must also preserve Qwen3-VL's native details:
+
+- duplicate each single I/P input along the temporal axis for the Conv3D stem;
+- apply the native 2 × 2 merger to both branches;
+- provide P-branch features from the same three visual layers used by DeepStack;
+- compute M-RoPE positions from the expanded I/P token sequence;
+- keep I/P feature order identical to placeholder order after batching or packing.
+
+## Evaluation protocol
+
+The benchmark harness is not included. The paper uses the following decoding parameters:
+
+| Parameter | Value |
+| --- | ---: |
+| `temperature` | 0.0 |
+| `top_p` | 1.0 |
+| `top_k` | 20 |
+| `presence_penalty` | 0.0 |
+| `repetition_penalty` | 1.0 |
+
+The input sequence is:
+
+```text
+<|im_start|>user
+{GOP_SEQUENCE}
+{QUESTION_PROMPT}<|im_end|>
+<|im_start|>assistant
+```
+
+`GOP_SEQUENCE` is the temporal concatenation of frame segments:
+
+```text
+<{timestamp:.1f} seconds><|vision_start|>{I_OR_P_FRAME_TOKENS}<|vision_end|>
+```
+
+For multiple-choice questions:
+
+```text
+Select the best answer to the following multiple-choice question based on the video.
+Respond with only the letter of the correct option.
+Question: {question} Possible answer choices:
+{options}
+
+The best answer is:
+```
+
+For open-ended and numerical questions:
+
+```text
+Answer the following question based on the video.
+Question: {question}
+The best answer is:
+```
+
+Use the same FPS, resolution, GOP threshold, prompt template, sampling policy, visual-token budget, and benchmark split when comparing results. A changed codec or FFmpeg path can alter pixels near the predictive-cost threshold and therefore change GOP boundaries.
+
+## Streaming
+
+The [`streaming/`](streaming/README.md) package demonstrates incremental frame ingestion and cache reuse with vLLM 0.22.0. It is separate from the paper's benchmark evaluation: the paper measures offline video inference and does not claim a streaming benchmark result.
 
 ## Citation
 
 ```bibtex
-@article{hou2026adacodec,
-  title={AdaCodec: A Predictive Visual Code for Video MLLMs},
-  author={Hou, Haowen and Huang, Zhen and Liang, Zheming and Si, Qingyi and Li, Chenglin and Dong, Shuai and Shao, Kele and Li, Ruilin and Wang, Dianyi and Duan, Nan and Wang, Jiaqi},
-  journal={arXiv preprint arXiv:2606.02569},
-  year={2026}
+@inproceedings{hou2026adacodec,
+  title     = {AdaCodec: A Predictive Visual Code for Video MLLMs},
+  author    = {Haowen Hou and Zhen Huang and Zheming Liang and Qingyi Si and Chenglin Li and Shuai Dong and Kele Shao and Ruilin Li and Dianyi Wang and Nan Duan and Jiaqi Wang},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2026}
 }
 ```
 
-## License
+## Acknowledgments
 
-This repository is prepared for an MIT-licensed code release. See [LICENSE](LICENSE).
+AdaCodec is built on Qwen3-VL, vLLM, LLaMA-Factory, and lmms-eval. The vLLM-derived adapter code keeps its original license headers; see [`inference/third_party/LICENSE.vllm`](inference/third_party/LICENSE.vllm) and [`streaming/licenses/vllm-APACHE-2.0.txt`](streaming/licenses/vllm-APACHE-2.0.txt).

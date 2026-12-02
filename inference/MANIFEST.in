@@ -1,0 +1,4 @@
+include README.md
+recursive-include examples *.py
+recursive-include tests *.py
+recursive-include third_party *

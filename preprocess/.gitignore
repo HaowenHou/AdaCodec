@@ -1,0 +1,13 @@
+/build/
+/outputs/
+/jobs/
+/data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+*.tar
+*.mp4
+*.bin
+.env
+.env.*
